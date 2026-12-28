@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Crowns of Ancient Asia</title>
+<meta name="claude:search" content="A multiplayer strategy board game for 2 to 6 players on a parchment map of ancient Asia. Create or join a room by code, pick a civilization, gather resources, build, fight, trade and form alliances.">
+<style>
+:root{color-scheme:light;--p:#e9d9b0;--k:#35251a;--s:#9dbab4;--c:#f6ecd0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--p:#2b2218;--k:#eee0bd;--s:#1d3437;--c:#3a2e20}}
+*{box-sizing:border-box}body{margin:0;background:var(--p);color:var(--k);font:15px/1.4 Georgia,serif;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+h1{font-size:1.5rem;margin:8px 0;text-align:center}button,select,input{font:inherit;color:var(--k);background:var(--c);border:1px solid #8a6a3a;border-radius:3px;padding:6px 9px;margin:2px}button:disabled{opacity:.4}
+#map{width:100%;height:62vh;background:var(--s);border:4px double #8a6a3a;touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.av{border-left:8px solid;background:var(--c);padding:3px 8px;font-size:13px}.on{outline:2px solid var(--k)}
+#board{position:relative}.c4 .av{position:absolute;max-width:48%}.c4 .av:nth-child(1){top:6px;left:6px}.c4 .av:nth-child(2){top:6px;right:6px}.c4 .av:nth-child(3){bottom:6px;left:6px}.c4 .av:nth-child(4){bottom:6px;right:6px}
+#panel,#social,#lobby{max-width:760px;margin:8px auto}text{pointer-events:none;font:11px Georgia,serif;fill:#24180e;text-anchor:middle}[hidden]{display:none!important}
+.card{background:var(--c);border:1px solid #8a6a3a;box-shadow:inset 0 0 0 4px var(--c),inset 0 0 0 5px #b89252;border-radius:4px;padding:16px;margin:10px 0;text-align:center}
+.civs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.civs button{border-top:8px solid;text-align:left;margin:0}.civs .on{outline:3px solid var(--k)}
+h1{font-variant:small-caps;letter-spacing:.06em;font-size:2rem}h2{font-size:1.1rem;margin:4px}button{cursor:pointer;min-height:38px}button[data-a=create],button[data-a=start],button[data-a=end]{background:#7a2e22;color:#fff6dc}
+#music{text-align:right;font-size:13px;margin-left:auto;width:max-content;max-width:100%}@media(min-width:1100px){#music{position:absolute;top:8px;right:8px}}
+</style></head><body>
+<h1>Crowns of Ancient Asia</h1><div id="msg" role="status">Connecting…</div>
+<div id="lobby"><div id="join" class="card"><h2>Gather your family</h2><p>2 to 6 players, each on their own device. Enter your name, then found a room or join one.</p><input id="name" placeholder="Your name" maxlength="14"><button data-a="create">Create room</button> <input id="code" placeholder="Room code" maxlength="5"><button data-a="join">Join room</button></div><div id="room"></div></div>
+<div id="game" hidden><div id="music" class="card"><b id="mn"></b><div id="mi"></div><button data-a="music" id="mb">▶ Enable music</button> <input id="vol" type="range" max="100" value="40" aria-label="Music volume"></div><div id="top" class="row"></div><div id="board"><svg id="map" viewBox="0 0 1000 700"></svg><div id="corners" class="c4"></div></div>
+<div class="row"><button data-a="zin">Zoom in</button><button data-a="zout">Zoom out</button></div><div id="panel"></div>
+<div id="social"><div id="reacts"></div><div id="chatbox"><div id="chat"></div><input id="say" placeholder="Message" maxlength="80"><button data-a="say">Send</button></div></div></div>
+<script>
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+// name, colour, home index, advantage and drawback
+const CIV=[['Anuradhapura','#c8821f',0,'+20% food','starts with fewer soldiers'],['Maurya','#b23a2f',1,'recruiting and building 15% cheaper','40% higher upkeep'],['Han','#2e6b4f',5,'+20% knowledge','forts cost 30% more'],['Persia','#6b3f87',14,'+20% wealth and trade','weaker supply far from home'],['Khmer','#1f7a8c',10,'+20% food, building 20% cheaper','recruiting costs 20% more'],['Silla','#2f4f9e',9,'+20% defence in East Asia','conquest abroad costs 2 wealth']];
+// name|lon|lat|terrain|value|region
+const T=`Anuradhapura|80.7|7.8|P|3|South Asia
+Pataliputra|84|25|P|3|South Asia
+Deccan|77|16|H|2|South Asia
+Indus|70|28|P|3|South Asia
+Tibet|89|32|M|2|Central Asia
+Chang'an|108|35|P|3|East Asia
+Yangtze|115|29|P|4|East Asia
+Lingnan|110|23|F|2|East Asia
+Manchuria|124|45|F|2|East Asia
+Gyeongju|128|36|H|3|East Asia
+Angkor|104|13|P|3|Southeast Asia
+Burma|96|21|F|3|Southeast Asia
+Dai Viet|106|19|F|2|Southeast Asia
+Malaya|101|5|F|3|Southeast Asia
+Persepolis|53|30|H|3|West Asia
+Mesopotamia|43|33|P|4|West Asia
+Anatolia|33|39|H|3|West Asia
+Arabia|46|22|D|3|West Asia
+Caucasus|47|42|M|2|West Asia
+Bactria|66|36|M|3|Central Asia
+Sogdiana|65|42|D|3|Central Asia
+Tarim|84|40|D|2|Central Asia
+Kazakh Steppe|68|50|S|2|Central Asia
+Mongolia|104|46|S|3|North Asia
+Altai|87|50|M|3|North Asia
+Ob Lands|75|62|F|2|North Asia
+Lena Lands|115|62|F|2|North Asia`.split('\n').map(s=>{let[n,o,a,t,v,r]=s.split('|');return{n,x:(o-25)*8.3+30,y:(72-a)*9.8+10,t,v:+v,r}});
+const TN={P:['Plains','food',0],H:['Hills','materials',.2],M:['Mountains','materials',.4],D:['Desert','wealth',.1],F:['Forest','materials',.2],S:['Steppe','food',0]},RES=['food','wealth','materials','knowledge'];
+const xy=s=>s.split(' ').map(p=>{let[o,a]=p.split(',');return((o-25)*8.3+30)+','+((72-a)*9.8+10)}).join(' ');
+const LAND=['26,41 40,43 50,47 48,56 60,70 90,76 130,73 170,69 160,60 142,55 140,48 130,42 129,35 126,35 126,39 121,39 118,38 122,37 122,30 116,23 108,21 106,19 109,12 105,9 100,13 104,1 101,3 98,9 97,16 94,17 90,22 86,20 80,15 78,8 73,17 72,21 67,25 57,25 50,30 48,30 56,25 60,22 52,16 43,13 35,28 36,36 27,37','80,9.8 82,8 81.5,6 80,6.3'].map(xy);
+// Voronoi cells and neighbours
+const CELL=T.map((a,i)=>{let P=[[0,0],[1000,0],[1000,700],[0,700]];T.forEach((b,j)=>{if(i==j)return;const f=p=>(p[0]-a.x)**2+(p[1]-a.y)**2-(p[0]-b.x)**2-(p[1]-b.y)**2,Q=[];P.forEach((p,k)=>{const q=P[(k+1)%P.length],u=f(p),v=f(q);if(u<=0)Q.push(p);if(u*v<0){const t=u/(u-v);Q.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])}});P=Q});return P});
+const ADJ=T.map((a,i)=>T.map((b,j)=>j).filter(j=>j!=i&&CELL[i].filter(p=>Math.abs(Math.hypot(p[0]-a.x,p[1]-a.y)-Math.hypot(p[0]-T[j].x,p[1]-T[j].y))<.5).length>1));
+let db,code,R,P={},me,sel,from,box=[0,0,1000,700],busy;
+try{me=localStorage.pid}catch(e){}if(!me){me=Math.random().toString(36).slice(2,9);try{localStorage.pid=me}catch(e){}}
+const say=t=>$('msg').textContent=t,path=()=>'rooms/'+code;
+let subs=[];
+function enter(c){code=c;subs.forEach(f=>f());subs=[db.doc(path()).onSnapshot(s=>{R=s.exists?s.data():null;draw()},fail),db.collection(path()+'/p').onSnapshot(s=>{P={};s.docs.forEach(d=>P[d.id]=d.data());draw()},fail)]}
+const fail=e=>say('Could not reach the room or save. Check that the game was shared with you with permission to edit. '+(e.message||''));
+const put=(o)=>db.doc(path()+'/p/'+me).set({...P[me],...o}).catch(fail);
+const G=()=>R&&R.g?JSON.parse(R.g):null;
+function start(){const ids=R.seats.filter(i=>P[i]),cv=ids.map(i=>+P[i].civ);if(ids.length<2||new Set(cv).size<cv.length)return say('Need 2 to 6 players, each with a different civilization.');
+const teams=ids.map((i,k)=>R.cfg.ally?+(R.teams[i]??Math.floor(k/R.cfg.size)):k);if(new Set(teams).size<2)return say('Put players in at least two alliances.');
+if(R.cfg.ally&&teams.some(t=>teams.filter(u=>u==t).length>R.cfg.size))return say('An alliance has too many players.');if(!(R.cfg.vm||R.cfg.ve||R.cfg.vt))return say('Turn on at least one victory condition.');
+const g={music:Math.floor(Math.random()*6),pacts:{},turn:0,ply:0,acts:3,log:['The age begins.'],win:null,offer:null,ps:ids.map((id,k)=>({id,c:cv[k],team:teams[k],res:[10,10,10,4],tech:0,trade:0,caps:[]})),t:T.map((x,i)=>{const civ=CIV.some(c=>c[2]==i);return{o:-1,a:x.r=='North Asia'?1:civ?5:2,b:[]}})};
+g.ps.forEach((p,k)=>g.t[CIV[p.c][2]]={o:k,a:p.c?6:4,b:[]});income(g);save({g:JSON.stringify(g)})}
+function income(g){const k=g.turn,p=g.ps[k],got=[0,0,0,0];let army=0;g.t.forEach((t,i)=>{if(t.o!=k)return;army+=t.a;got[RES.indexOf(TN[T[i].t][1])]+=T[i].v+(t.lv||0);got[1]++;if(i==CIV[p.c][2])got.forEach((_,r)=>got[r]+=2);t.b.forEach(b=>{if(b<4)got[b]+=3})});
+const m=[p.c==0||p.c==4?1.2:1,p.c==3?1.2:1,1,p.c==2?1.2:1];got.forEach((v,r)=>p.res[r]+=Math.round(v*m[r]*(1+.1*p.tech)));
+p.res[0]-=Math.ceil(army*(p.c==1?.7:.5));if(p.res[0]<0){p.res[0]=0;g.t.forEach(t=>{if(t.o==k&&t.a>1)t.a--});g.log.unshift(CIV[p.c][0]+' ran short of food; soldiers deserted.')}}
+const cost=(p,type,b)=>{const c=p.c;if(type=='army')return[3,4,0,0].map(v=>Math.ceil(v*(c==1?.85:c==4?1.2:1)));if(type=='tech')return[0,0,0,8+6*p.tech];return[0,3,type=='dev'?3+2*b:5,0].map(v=>Math.ceil(v*(c==1?.85:c==4?.8:1)*(c==2&&b>3&&type=='build'?1.3:1)))};
+const can=(p,c)=>c.every((v,r)=>p.res[r]>=v),pay=(p,c)=>c.forEach((v,r)=>p.res[r]-=v);
+const cap=(g,d)=>g.ps.some(q=>CIV[q.c][2]==d&&g.ps.indexOf(q)==g.t[d].o);
+function power(g,a,d){const p=g.ps[g.turn],t=g.t[d],q=g.ps[t.o];const home=CIV[p.c][2];let seen=[home],n=0;while(!seen.includes(d)&&n<9){n++;seen=seen.concat(...seen.map(i=>ADJ[i]))}
+const sup=Math.max(.5,1-Math.max(0,n-2-(g.t[a].b.includes(5)?2:0))*(p.c==3?.15:.1)),atk=(g.t[a].a-1)*(1+.15*p.tech)*sup*(p.res[0]?1:.75)*(ADJ[d].some(i=>{const o=g.t[i].o;return o>=0&&o!=g.turn&&g.ps[o].team==p.team})?1.1:1);
+const def=t.a*(1+TN[T[d].t][2]+(t.b.includes(4)?.5:0)+(cap(g,d)?.5:0)+(q?.15*q.tech+(q.c==5&&T[d].r=='East Asia'?.2:0):0));return{atk,def,sup}}
+function check(g){for(const p of g.ps){const mates=g.ps.map((q,k)=>[q,k]).filter(x=>x[0].team==p.team),ks=mates.map(x=>x[1]),own=g.t.filter(t=>ks.includes(t.o)).length,c=R.cfg;
+const caps=new Set(mates.flatMap(x=>x[0].caps)).size,w=mates.reduce((s,x)=>s+x[0].res[1],0),tr=mates.reduce((s,x)=>s+x[0].trade,0);
+const how=c.vm&&caps>=Math.min(c.mil,g.ps.length-mates.length)?'military':c.ve&&w>=c.eco&&tr>=c.tr?'economic':c.vt&&own>=T.length*c.ter/100?'territorial':g.t.every(t=>t.o<0||ks.includes(t.o))?'conquest':0;if(how){g.win=mates.map(x=>CIV[x[0].c][0]).join(' and ')+' won a '+how+' victory!';return}}}
+function save(o){if(busy)return;busy=1;R={...R,...o};draw();db.doc(path()).set(R).catch(fail).finally(()=>busy=0)}
+function act(a,v){const g=G(),k=g.turn,p=g.ps[k],mine=p.id==me,L=t=>g.log.unshift(CIV[p.c][0]+' '+t);
+if(a=='accept'){const o=g.offer,q=g.ps[o.to];if(o.truce){if(q.id!=me)return;g.pacts[pk(g.turn,o.to)]=g.ply+2*g.ps.length;g.offer=null;L('agreed a truce with '+CIV[q.c][0])}else{if(q.id!=me||p.res[o.give]<5||q.res[o.want]<5)return say('That trade cannot be paid for.');p.res[o.give]-=5;q.res[o.give]+=5;q.res[o.want]-=5;p.res[o.want]+=5;[p,q].forEach(x=>x.trade+=x.c==3?2.4:2);g.offer=null;L('completed a trade with '+CIV[q.c][0])}}
+else{if(!mine||g.win)return;
+if(a=='end'){g.offer=null;let n=0;do{g.turn=(g.turn+1)%g.ps.length}while(!g.t.some(t=>t.o==g.turn)&&++n<6);g.ply++;g.acts=3;income(g)}
+else if(a=='offer'||a=='truce'){if(!g.acts)return say('No actions left.');g.acts--;g.offer=a=='truce'?{truce:1,to:+$('to').value}:null;if(!g.offer)g.offer={give:+$('give').value,want:+$('want').value,to:+$('to').value};L('proposed a trade')}
+else{if(!g.acts)return say('No actions left. End your turn.');const t=g.t[sel];
+if(a=='army'){const c=cost(p,a);if(!can(p,c))return say('Not enough resources.');pay(p,c);t.a+=2;L('recruited in '+T[sel].n)}
+if(a=='build'){const c=cost(p,a,+v);if(!can(p,c))return say('Not enough resources.');pay(p,c);t.b.push(+v);L('built in '+T[sel].n)}
+if(a=='dev'){const c=cost(p,a,t.lv||0);if((t.lv||0)>1||!can(p,c))return say('Cannot develop: check resources.');pay(p,c);t.lv=(t.lv||0)+1;L('developed '+T[sel].n)}
+if(a=='tech'){const c=cost(p,a);if(!can(p,c))return say('Not enough knowledge.');pay(p,c);p.tech++;L('made a discovery')}
+if(a=='market'){const r=+$('sell').value,to=+$('buy').value;if(r==to||p.res[r]<6)return say('Sell 6 of one resource to buy a different one.');p.res[r]-=6;p.res[to]+=3;p.trade+=p.c==3?1.2:1;L('traded at market')}
+if(a=='march'){const s=g.t[from],n=s.a-1;if(n<1)return say('Leave one soldier behind: you need at least 2 to march.');
+if(t.o==k){t.a+=n;s.a=1;L('moved troops to '+T[sel].n)}else{if(t.o>=0&&g.ps[t.o].team==p.team)return say('That is your ally.');if(cap(g,sel)&&g.ply<4*g.ps.length)return say('Capitals are protected for the first 4 rounds.');if(t.o>=0&&g.pacts[pk(g.turn,t.o)]>g.ply)return say('Your truce is still in force.');const fee=p.c==5&&T[sel].r!='East Asia'?2:0;if(p.res[1]<fee)return say('Silla needs 2 wealth to campaign abroad.');p.res[1]-=fee;
+const w=power(g,from,sel),x=w.atk*(.95+Math.random()*.1),won=x>w.def;s.a=1;if(won){const c=CIV.find(c=>c[2]==sel);if(c&&g.ps.some((q,j)=>q.c==CIV.indexOf(c)&&q.team!=p.team))p.caps.push(sel);t.o=k;t.a=Math.max(1,Math.round(n*(1-w.def/x/2)))}else{s.a+=Math.floor(n/3);t.a=Math.max(0,Math.round(t.a*(1-x/w.def/2)))}
+L(`${won?'took':'failed to take'} ${T[sel].n}: attack ${x.toFixed(1)} against defence ${w.def.toFixed(1)} (supply ${Math.round(w.sup*100)}%)`)}from=null}
+g.acts--}}
+g.log=g.log.slice(0,8);check(g);save({g:JSON.stringify(g)})}
+const opt=(a,v)=>a.map((x,i)=>`<option value="${i}" ${i==v?'selected':''}>${x}</option>`).join('');
+const btn=(a,l,v='',off)=>`<button data-a="${a}" data-v="${v}" ${off?'disabled':''}>${l}</button>`;
+function draw(){if(!R){say(code?'No room with that code yet.':'');return}const g=G(),host=R.host==me;$('lobby').hidden=!!g;$('game').hidden=!g;
+if(!g){say('Room '+code+': share this code.');$('join').hidden=!!P[me];const c=R.cfg;
+if(host&&Object.keys(P).some(i=>!R.seats.includes(i))&&R.seats.length<6)return save({seats:[...new Set([...R.seats,...Object.keys(P)])].slice(0,6)});
+const num=(k,l)=>`<label>${l} <input type="number" data-cfg="${k}" value="${c[k]}" style="width:5em" ${host?'':'disabled'}></label> `;
+$('room').innerHTML=`<div class="card"><h2>The council</h2>${Object.entries(P).map(([i,p])=>`<p><b style="color:${CIV[p.civ][1]}">◆</b> ${E(p.name)}, ${CIV[p.civ][0]} ${c.ally?`Alliance <select data-team="${i}" ${host?'':'disabled'}>${opt(['A','B','C'],R.teams[i]??Math.floor(R.seats.indexOf(i)/c.size))}</select>`:''}</p>`).join('')}</div><div class="card"><h2>Choose your civilization</h2><div class="civs">${CIV.map((x,i)=>`<button data-a="pick" data-v="${i}" class="${P[me]?.civ==i?'on':''}" style="border-top-color:${x[1]}"><b>${x[0]}</b><br><small>Strength: ${x[3]}.<br>Weakness: ${x[4]}.</small></button>`).join('')}</div></div><div class="card"><h2>Rules of this match</h2><p>${[['ally','Alliances'],['chat','Chat'],['vm','Military victory'],['ve','Economic victory'],['vt','Territorial victory']].map(([k,l])=>`<label><input type="checkbox" data-cfg="${k}" ${c[k]?'checked':''} ${host?'':'disabled'}> ${l}</label> `).join('')}</p>${num('size','Players per alliance')}${num('mil','Capitals to capture')}${num('eco','Wealth')}${num('tr','Trade points')}${num('ter','Map %')}<p>${host?btn('start','Start game'):'Waiting for the host to start.'}</p></div>`;return}
+const p=g.ps[g.turn],mine=p.id==me&&!g.win,my=g.ps.findIndex(q=>q.id==me);say(g.win||(mine?`Your turn: ${g.acts} actions left`:`${P[p.id]?.name||''} is playing`));
+const av=g.ps.map((q,k)=>{const d=P[q.id]||{},r=d.re&&g.ply<=d.re.ply+1?d.re.t:'';return`<div class="av ${k==g.turn?'on':''}" style="border-color:${CIV[q.c][1]}">${E(d.name||'')} ${r?'<b>“'+E(r)+'”</b>':''}<br>${CIV[q.c][0]}${R.cfg.ally?' ['+'ABC'[q.team]+']':''}: ${g.t.filter(t=>t.o==k).length} lands, ${Math.floor(q.trade)} trade</div>`}).join('');
+const few=g.ps.length<5&&innerWidth>700;$('top').innerHTML=few?'':av;$('corners').innerHTML=few?av:'';
+$('map').innerHTML=`<defs><clipPath id="land">${LAND.map(s=>`<polygon points="${s}"/>`).join('')}</clipPath></defs>${LAND.map(s=>`<polygon points="${s}" fill="#dcc48d" stroke="#5a4026" stroke-width="6"/>`).join('')}<g clip-path="url(#land)">${CELL.map((c,i)=>{const o=g.t[i].o;return`<polygon data-i="${i}" points="${c.join(' ')}" fill="${o<0?'#dcc48d':CIV[g.ps[o].c][1]}" fill-opacity="${o<0?1:.65}" stroke="${i==sel?'#fff':'#6b4e2e'}" stroke-width="${i==sel?5:1.5}"/>`}).join('')}</g>`+T.map((x,i)=>`<text x="${x.x}" y="${x.y}">${CIV.some(c=>c[2]==i)?'♜ ':''}${x.n}</text><text x="${x.x}" y="${x.y+13}">⚔ ${g.t[i].a}${g.t[i].b.length?' ⌂'+g.t[i].b.length:''}</text>`).join('');$('map').setAttribute('viewBox',box);
+let h='';if(my>=0)h+=`<p>${RES.map((r,i)=>r+' <b>'+g.ps[my].res[i]+'</b>').join(', ')}, research level ${g.ps[my].tech}</p>`;
+if(sel!=null){const t=g.t[sel],x=T[sel],o=t.o;h+=`<p><b>${x.n}</b> (${x.r}), ${TN[x.t][0]}: ${x.v} ${TN[x.t][1]}, defence +${TN[x.t][2]*100}%. ${o>=0?CIV[g.ps[o].c][0]:t.a?'Neutral':'Unclaimed'}, ${t.a} soldiers. Strategic value: ${ADJ[sel].length} borders.</p>`;
+if(mine&&o==g.turn)h+=btn('army','Recruit 2 (food, wealth: '+cost(p,'army').slice(0,2)+')')+['Farm','Market','Workshop','Academy','Fort','Road'].map((n,b)=>btn('build',n+' ('+cost(p,'build',b).slice(1,3)+' wealth, materials)',b,t.b.includes(b))).join('')+((t.lv||0)<2?btn('dev','Develop, +1 yield ('+cost(p,'dev',t.lv||0).slice(1,3)+' wealth, materials)'):'')+btn('from','March from here');
+if(mine&&from!=null&&g.t[from].o==g.turn&&(ADJ[from].includes(sel)||o==g.turn&&from!=sel&&t.b.includes(5)&&g.t[from].b.includes(5))){const w=power(g,from,sel);h+=o==g.turn?btn('march','Move troops here'):ask==sel?`<p>Your strength about <b>${w.atk.toFixed(1)}</b>, theirs <b>${w.def.toFixed(1)}</b>. Luck changes yours by up to 5%.</p>`+btn('march','Confirm attack'):btn('ask','Plan attack')}}else h+='<p>Tap a territory to see it.</p>';
+if(mine)h+=`<p>${btn('tech','Research ('+cost(p,'tech')[3]+' knowledge)')} Market: sell 6 <select id="sell">${opt(RES,0)}</select> for 3 <select id="buy">${opt(RES,1)}</select>${btn('market','Trade')}</p><p>Offer 5 <select id="give">${opt(RES,0)}</select> for 5 <select id="want">${opt(RES,1)}</select> to <select id="to">${g.ps.map((q,k)=>k==g.turn?'':`<option value="${k}">${CIV[q.c][0]}</option>`).join('')}</select>${btn('offer','Send offer')+btn('truce','Offer truce')}</p>${btn('end','End turn')}`;
+const f=g.offer;if(f&&g.ps[f.to].id==me)h+=`<p>${CIV[p.c][0]} ${f.truce?'offers a truce':`offers 5 ${RES[f.give]} for 5 of your ${RES[f.want]}`}. ${btn('accept','Accept')}</p>`;
+if(my>=0){const c=R.cfg,team=g.ps.filter(q=>q.team==g.ps[my].team),sum=k=>team.reduce((s,q)=>s+k(q),0),own=g.t.filter(t=>g.ps[t.o]?.team==g.ps[my].team).length;h+='<p><b>Victory progress</b>'+(c.vm?`<br>Military: ${new Set(team.flatMap(q=>q.caps)).size} of ${Math.min(c.mil,g.ps.length-team.length)} rival capitals`:'')+(c.ve?`<br>Economic: ${sum(q=>q.res[1])} of ${c.eco} wealth, ${Math.floor(sum(q=>q.trade))} of ${c.tr} trade`:'')+(c.vt?`<br>Territorial: ${own} of ${Math.ceil(T.length*c.ter/100)} lands`:'')+'</p>'}
+const m=MUSIC[g.music];$('mn').textContent='♫ '+CIV[g.music][0];$('mi').textContent='Instrument: '+m[0]+' (synthesised)';
+$('panel').innerHTML=h+'<p>'+g.log.map(E).join('<br>')+'</p>';
+$('reacts').innerHTML=['👍','😂','😮','🙏','Well played!','Truce?'].map(r=>btn('react',r,r)).join('');$('chatbox').hidden=!R.cfg.chat;
+$('chat').innerHTML=Object.values(P).flatMap(d=>(d.chat||[]).map(m=>[m[0],E(d.name)+': '+E(m[1])])).sort((a,b)=>a[0]-b[0]).slice(-8).map(m=>m[1]).join('<br>')}
+// instrument, root Hz, scale, wave, note length, beat ms, drum
+const MUSIC=[['Traditional drums and flute',196,[0,2,4,7,9],'sine',.9,420,1],['Sitar-style strings and drone',147,[0,1,4,5,7,8,11],'sawtooth',1.4,520,0],['Guzheng, pipa and dizi',262,[0,2,4,7,9],'triangle',1.2,460,0],['Santur and ney',220,[0,1,4,5,7,8,10],'triangle',.7,300,0],['Roneat and khloy',294,[0,2,5,7,9],'sine',.5,320,0],['Gayageum and daegeum',175,[0,3,5,7,10],'triangle',1.6,620,1]];
+let ac,gain,timer,beat=0,deg=2,ask;const pk=(a,b)=>[a,b].sort().join('-');
+function tone(f,w,d,v,at=.02){const o=ac.createOscillator(),e=ac.createGain(),t=ac.currentTime;o.type=w;o.frequency.value=f;e.gain.setValueAtTime(.001,t);e.gain.linearRampToValueAtTime(v,t+at);e.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(e).connect(gain);o.start(t);o.stop(t+d)}
+function music(){if(timer){clearInterval(timer);timer=0;$('mb').textContent='▶ Play music';return}ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();if(!gain){gain=ac.createGain();gain.connect(ac.destination)}gain.gain.value=$('vol').value/100;const m=MUSIC[G()?.music??3],n=i=>m[1]*2**((m[2][i%m[2].length]+12*Math.floor(i/m[2].length))/12);$('mb').textContent='❚❚ Pause music';
+timer=setInterval(()=>{beat++;deg=Math.max(0,Math.min(9,deg+Math.floor(Math.random()*5)-2));if(beat%8<6)tone(n(deg),m[3],m[4],m[3]=='sawtooth'?.05:.16);if(beat%16==1){tone(n(0)/2,'sine',m[5]*.012,.12,.8);tone(n(deg)*2,'sine',2.5,.05,.5)}if(m[6]&&[0,3,4,6].includes(beat%8))tone(beat%8?110:75,'sine',.18,.3)},m[5])}
+$('vol').oninput=e=>{if(gain)gain.gain.value=e.target.value/100};
+document.addEventListener('click',async e=>{const i=e.target.dataset.i;if(i!=null){sel=+i;ask=null;return draw()}const b=e.target.closest('[data-a]');if(!b||!db)return;const a=b.dataset.a,v=b.dataset.v;if(a=='music')return music();if(a=='pick')return put({civ:+v});if(a=='ask'){ask=sel;return draw()}
+if(a=='create'||a=='join')return enter(a);
+if(a=='zin'||a=='zout'){const f=a=='zin'?.75:1.33,w=Math.min(1000,box[2]*f),h=w*.7;box=[box[0]+(box[2]-w)/2,box[1]+(box[3]-h)/2,w,h];return draw()}
+if(a=='start')return start();if(a=='from'){from=sel;say('Now tap a neighbouring territory.');return}
+if(a=='react')return put({re:{t:v,ply:G().ply}});if(a=='say'){const t=$('say').value.trim();if(t){$('say').value='';put({chat:[...(P[me].chat||[]),[Date.now(),t]].slice(-8)})}return}
+act(a,v)});
+document.addEventListener('change',e=>{const d=e.target.dataset,v=e.target.type=='checkbox'?e.target.checked:+e.target.value;if('civ'in d)put({civ:v});if(d.cfg)save({cfg:{...R.cfg,[d.cfg]:v}});if(d.team)save({teams:{...R.teams,[d.team]:v}})});
+let drag;const M=$('map');M.onpointerdown=e=>drag=[e.clientX,e.clientY];onpointerup=()=>drag=0;M.onpointermove=e=>{if(!drag)return;const s=box[2]/M.clientWidth;box[0]-=(e.clientX-drag[0])*s;box[1]-=(e.clientY-drag[1])*s;drag=[e.clientX,e.clientY];M.setAttribute('viewBox',box)};
+(async()=>{db=window.claude?await claude.use('db'):null;say(db?'':'Multiplayer is unavailable here. Open the published page while signed in.')})();
+</script><script src="/online.js"></script></body></html>
