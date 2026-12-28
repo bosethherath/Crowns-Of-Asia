@@ -63,7 +63,7 @@ const say=t=>$('msg').textContent=t,path=()=>'rooms/'+code;
 let subs=[];
 function enter(c){code=c;subs.forEach(f=>f());subs=[db.doc(path()).onSnapshot(s=>{R=s.exists?s.data():null;draw()},fail),db.collection(path()+'/p').onSnapshot(s=>{P={};s.docs.forEach(d=>P[d.id]=d.data());draw()},fail)]}
 const fail=e=>say('Could not reach the room or save. Check that the game was shared with you with permission to edit. '+(e.message||''));
-const put=(o)=>db.doc(path()+'/p/'+me).set({...P[me],...o}).catch(fail);
+let put=(o)=>db.doc(path()+'/p/'+me).set({...P[me],...o}).catch(fail);
 const G=()=>R&&R.g?JSON.parse(R.g):null;
 function start(){const ids=R.seats.filter(i=>P[i]),cv=ids.map(i=>+P[i].civ);if(ids.length<2||new Set(cv).size<cv.length)return say('Need 2 to 6 players, each with a different civilization.');
 const teams=ids.map((i,k)=>R.cfg.ally?+(R.teams[i]??Math.floor(k/R.cfg.size)):k);if(new Set(teams).size<2)return say('Put players in at least two alliances.');
